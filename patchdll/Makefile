@@ -13,8 +13,13 @@ TARGETPREF = $(subst gcc,,${CC})
 CXX = $(TARGETPREF)g++
 AS = $(TARGETPREF)as
 
-CFLAGS = -g -Os -mno-cygwin -Wall ${CFLAGS-DLL}
-LDOPTS = -Wl,--subsystem,windows,-s -ldsound -mno-cygwin ${LDOPTS-DLL}
+# -mno-cygwin was only needed by the legacy Cygwin compiler.
+ifeq ($(WINCC),CYGWIN)
+DLL_CYGWIN_FLAGS = -mno-cygwin
+endif
+
+CFLAGS = -g -Os $(DLL_CYGWIN_FLAGS) -Wall ${CFLAGS-DLL}
+LDOPTS = -Wl,--subsystem,windows,-s -ldsound $(DLL_CYGWIN_FLAGS) ${LDOPTS-DLL}
 #LDOPTS = -Wl,--subsystem,console
 LDOPTS += -lshlwapi
 DLLOPTS = $(LDOPTS) -Wl,--enable-auto-image-base,-e,_DllMain@12
