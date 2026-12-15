@@ -325,7 +325,7 @@ host/%.o : %.asm
 # various versions)
 define A-PO-COMMANDS
 	${_E} [CPP/NASM] $@
-	${_C}$(CPP) ${XASMDEF} -Wcomment -x assembler-with-cpp -Iinc -I. -D__File_${subst /,_,$*}__ -include inc/defs.inc $< -MD -MG -MF $@.d -MT $@ | perl perl/lineinfo.pl > $@.asp
+	${_C}$(CPP) ${XASMDEF} -Wcomment -x assembler-with-cpp -Iinc -I. -D__File_${subst /,_,$*}__ -include inc/defs.inc $< -MD -MF $@.d -MT $@ | perl perl/lineinfo.pl > $@.asp
 	${_C}$(NASM) -f win32 $(NASMDEF) $@.asp -o $@
 	@rm -f $@.asp
 endef
@@ -337,7 +337,7 @@ define A-LST-COMMANDS
 endef
 define C-PO-COMMANDS
 	${_E} [CC] $@
-	${_C}$(CC) ${XASMDEF} -Wall $(CASMFLAGS) -c -o $@ $< -Iinc -I. -MD -MG -MF $@.d -MT $@
+	${_C}$(CC) ${XASMDEF} -Wall $(CASMFLAGS) -c -o $@ $< -Iinc -I. -MD -MF $@.d -MT $@
 endef
 define C-A-D-COMMANDS
 	${_E} [CPP DEP] $@
