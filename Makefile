@@ -421,6 +421,21 @@ ttdprot%.pe ttdprot%.map:
 	${_E} [LDEXP] $@
 	${_C}$(LDEXP) $(LDEXPFLAGS) -Map ttdprot$*.map -o ttdprot$*.pe $^ ${LD_NO_INFO_${V}}
 
+# Modern PE auto-import linkers can zero TTDPatch's custom relocation
+# operands. Restore them before compression using the original map and COFF
+# objects; leave the loader and the runtime relocation table unchanged.
+ifeq ($(WINCC),CROSS)
+ttdprotw.bin: ttdprotw.pe ttdprotw.map ttdprot.asm perl/fixreloc.pl reloc.c $(asmwobjs)
+	${_E} [OBJCOPY/RELOC/GZIP] $@
+	${_C} set -e; \
+		trap 'rm -f "$@.raw" "$@.raw.gz" "$@.tmp"' EXIT; \
+		$(OBJCOPY) -O binary -j .ptext ttdprotw.pe $@.raw; \
+		perl perl/fixreloc.pl reloc.c ttdprotw.map $@.raw $(asmwobjs); \
+		gzip -f9n $@.raw; \
+		$(NASM) $(NASMOPT) -f bin $(NASMDEF) -dINCFILE=\"$@.raw.gz\" ttdprot.asm -o $@.tmp; \
+		mv -f $@.tmp $@
+endif
+
 ttdprot%.bin: ttdprot%.pe ttdprot.asm 
 	${_E} [OBJCOPY/GZIP] $@
 	${_C}$(OBJCOPY) -O binary -j .ptext $< $@
