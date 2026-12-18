@@ -2,6 +2,118 @@
 How to compile TTDPatch
 -----------------------
 
+Modern Linux / WSL: Windows cross-build
+=======================================
+
+The following procedure was tested on Ubuntu 24.04 under WSL with native
+GCC 13.3, GNU Make 4.3 and the 32-bit MinGW-w64 GCC 13 cross compiler
+(win32 thread model). It builds the original 32-bit Windows TTDPatch
+target; it is not a 64-bit port. The historical build instructions
+following this section are retained for reference.
+
+1. Install the tools
+
+   On Ubuntu, the tested setup includes:
+
+     sudo apt install build-essential gcc-multilib gcc-mingw-w64-i686 \
+       g++-mingw-w64-i686 binutils-mingw-w64-i686 perl git unzip \
+       zlib1g-dev lib32z1-dev gzip file
+
+   This is a known working tool set, not a separately tested minimal
+   package list. The host must support running 32-bit x86 Linux
+   executables and compiling/linking 32-bit native programs because the
+   native language-generation tools and the bundled assembler use them.
+   MinGW-w64 supplies the Windows headers and libraries for the DLL.
+
+   Use the bundled patched NASM 0.98.39 executable at nasm/nasm.
+   A stock distribution NASM is not a verified replacement. There is
+   no need to rebuild the bundled executable on a host that can run it.
+
+2. Configure the local build
+
+   In a fresh source checkout containing the cross-build fixes, create
+   Makefile.local (do not edit Makefile.setup for local settings):
+
+     WINCC = CROSS
+     HOST = INTEL
+     CROSS-PREFIX = i686-w64-mingw32
+     CFLAGS-INTEL += -m32 -fno-pie
+     LDFLAGS-INTEL += -m32 -no-pie
+     NODOS = 1
+     NOUPX = 1
+     SVNVERSION = echo 0
+
+   The native tools must be built in 32-bit non-PIE mode. The cross
+   compiler produces Windows i386 code. NODOS is used for this
+   Windows-only build; NOUPX avoids requiring UPX. SVNVERSION supplies
+   revision zero as a development placeholder for a Git checkout; it
+   does not designate an official release revision.
+
+   Create the native language object directory:
+
+     mkdir -p host/lang
+
+3. Build and package the Windows launcher
+
+     make -j1 V=1 NASM=./nasm/nasm \
+       .SHELLFLAGS='-o pipefail -c' win > ttdpatch-build.log 2>&1
+
+   This is the tested serial, verbose build command. V=1 records the
+   actual tool invocations; pipefail preserves failures from build
+   pipelines. The output is ttdpatchw.exe. The Makefile may reuse the
+   tracked libz.a and patchdll/ttdpatch.dll when they are up to date.
+
+   The Windows CROSS build uses perl/fixreloc.pl to restore the custom
+   COFF relocation addends before compressing the patch payload. It
+   checks every linker marker against the original object files and
+   rejects mismatches. The log should contain a "Custom relocations:"
+   verification message. Counts depend on the source/build; do not
+   hardcode them. No manual patching of the executable is required.
+
+4. To test a newly compiled DLL, explicitly rebuild and repackage it
+
+     make -C patchdll -B V=1 NOUPX=1 > ttdpatch-dll-build.log 2>&1
+     make -j1 V=1 NASM=./nasm/nasm \
+       .SHELLFLAGS='-o pipefail -c' win > ttdpatch-package.log 2>&1
+
+   Run the second command only if the first succeeds. The launcher
+   embeds patchdll/ttdpatch.dll; it is not sufficient just to rebuild
+   the DLL on disk. Keep the original tracked DLL available for
+   comparison. Generated binaries and local settings should not be
+   committed as source changes.
+
+5. Test the resulting executable
+
+   Use a separate copy of an existing, legitimate Windows TTD
+   installation. Keep a reference launcher, settings and DLL. Ensure
+   TTD has fully exited before changing builds. Back up and remove the
+   generated TTDLOADW.OVL so it is recreated, and back up an existing
+   ttdpatch.dll if testing extraction of the newly built DLL. Do not
+   remove the original game executable or game data.
+
+   A version-detection warning is expected when the .ver files are
+   empty placeholders. The unknown-version search path is still used.
+   Verify win2k is enabled on modern Windows. Test startup, loading a
+   save and new terrain generation. To test the rebuilt DLL, enable
+   newsounds, test ordinary sound effects (not MIDI music), and test
+   the no-registry mode by passing -!n+ as the first argument. Compare
+   the extracted ttdpatch.dll with the rebuilt one using SHA-256.
+
+   The separate dxmci.dll MIDI compatibility issue is not part of
+   this DLL rebuild. A very long Windows uptime can also trigger a
+   historical startup timing hang; restarting Windows resolved it
+   during testing. Compiler warnings remain; do not suppress them
+   or change the game's behaviour merely to obtain a clean log.
+
+   The Windows cross-build, experimental terrain generation, fresh
+   DLL extraction, sound effects and forced registry.ini mode have
+   been smoke-tested. This is not exhaustive gameplay or release
+   validation, and does not establish DOS build support.
+
+
+Historical build instructions
+=============================
+
 Nowadays compiling TTDPatch is pretty straightforward.  Just install
 the required software (see below), type "make" to install Makefile.local,
 edit that to your tastes and then type "make dos" or "make win" to compile
